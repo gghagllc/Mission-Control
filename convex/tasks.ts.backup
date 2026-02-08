@@ -1,0 +1,136 @@
+import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
+
+export const createTask = mutation({
+  args: {
+    title: v.string(),
+    description: v.string(),
+    dueDate: v.optional(v.number()),
+    priority: v.union(
+      v.literal("low"),
+      v.literal("medium"),
+      v.literal("high"),
+      v.literal("urgent")
+    ),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    return await ctx.db.insert("tasks", {
+      ...args,
+      status: "pending",
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+export const updateTask = mutation({
+  args: {
+    id: v.id("tasks"),
+    title: v.optional(v.string()),
+    description: v.optional(v.string()),
+    dueDate: v.optional(v.number()),
+    status: v.optional(v.union(
+      v.literal("pending"),
+      v.literal("in_progress"),
+      v.literal("completed"),
+      v.literal("cancelled")
+    )),
+    priority: v.optional(v.union(
+      v.literal("low"),
+      v.literal("medium"),
+      v.literal("high"),
+      v.literal("urgent")
+    )),
+  },
+  handler: async (ctx, args) => {
+    const { id, ...updates } = args;
+    const updateData: any = {
+      ...updates,
+      updatedAt: Date.now(),
+    };
+
+    // Set completedAt when status changes to completed
+    if (updates.status === "completed") {
+      updateData.completedAt = Date.now();
+    }
+
+    return await ctx.db.patch(id, updateData);
+  },
+});
+
+export const completeTask = mutation({
+  args: {
+    id: v.id("tasks"),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    return await ctx.db.patch(args.id, {
+      status: "completed",
+      completedAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+export const listTasks = query({
+  args: {
+    status: v.optional(v.union(
+      v.literal("pending"),
+      v.literal("in_progress"),
+      v.literal("completed"),
+      v.literal("cancelled")
+    )),
+    priority: v.optional(v.union(
+      v.literal("low"),
+      v.literal("medium"),
+      v.literal("high"),
+      v.literal("urgent")
+    )),
+    dueDateBefore: v.optional(v.number()),
+    dueDateAfter: v.optional(v.number()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    let q = ctx.db.query("tasks");
+
+    if (args.status) {
+      q = q.withIndex("by_status", (q) => q.eq("status", args.status));
+    } else {
+      q = q.withIndex("by_status");
+    }
+
+    if (args.priority) {
+      q = q.filter((q) => q.eq(q.field("priority"), args.priority));
+    }
+
+    if (args.dueDateBefore) {
+      q = q.filter((q) => 
+        q.and(
+          q.neq(q.field("dueDate"), undefined),
+          q.lte(q.field("dueDate"), args.dueDateBefore!)
+        )
+      );
+    }
+
+    if (args.dueDateAfter) {
+      q = q.filter((q) => 
+        q.and(
+          q.neq(q.field("dueDate"), undefined),
+          q.gte(q.field("dueDate"), args.dueDateAfter!)
+        )
+      );
+    }
+
+    return await q
+      .order("desc")
+      .take(args.limit || 100);
+  },
+});
+
+export const getTaskById = query({
+  args: { id: v.id("tasks") },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.id);
+  },
+});

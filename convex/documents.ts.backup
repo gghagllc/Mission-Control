@@ -1,0 +1,153 @@
+import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
+
+export const indexDocument = mutation({
+  args: {
+    filePath: v.string(),
+    content: v.string(),
+    type: v.string(),
+    tags: v.array(v.string()),
+    size: v.optional(v.number()),
+    checksum: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    // Check if document already exists
+    const existingDoc = await ctx.db
+      .query("documents")
+      .withIndex("by_file_path", (q) => q.eq("filePath", args.filePath))
+      .first();
+
+    const now = Date.now();
+
+    if (existingDoc) {
+      // Update existing document
+      return await ctx.db.patch(existingDoc._id, {
+        content: args.content,
+        type: args.type,
+        tags: args.tags,
+        size: args.size,
+        checksum: args.checksum,
+        lastModified: now,
+      });
+    } else {
+      // Create new document
+      return await ctx.db.insert("documents", {
+        ...args,
+        lastModified: now,
+      });
+    }
+  },
+});
+
+export const updateDocument = mutation({
+  args: {
+    id: v.id("documents"),
+    content: v.optional(v.string()),
+    tags: v.optional(v.array(v.string())),
+    type: v.optional(v.string()),
+    size: v.optional(v.number()),
+    checksum: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { id, ...updates } = args;
+    return await ctx.db.patch(id, {
+      ...updates,
+      lastModified: Date.now(),
+    });
+  },
+});
+
+export const deleteDocument = mutation({
+  args: {
+    id: v.id("documents"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.delete(args.id);
+  },
+});
+
+export const listDocuments = query({
+  args: {
+    type: v.optional(v.string()),
+    tags: v.optional(v.array(v.string())),
+    modifiedAfter: v.optional(v.number()),
+    modifiedBefore: v.optional(v.number()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    let q = ctx.db.query("documents");
+
+    if (args.type) {
+      q = q.withIndex("by_type", (q) => q.eq("type", args.type));
+    } else {
+      q = q.withIndex("by_last_modified");
+    }
+
+    if (args.modifiedAfter) {
+      q = q.filter((q) => q.gte(q.field("lastModified"), args.modifiedAfter!));
+    }
+
+    if (args.modifiedBefore) {
+      q = q.filter((q) => q.lte(q.field("lastModified"), args.modifiedBefore!));
+    }
+
+    if (args.tags && args.tags.length > 0) {
+      // Filter by tags (simplified - checks if document has all specified tags)
+      q = q.filter((q) => {
+        return args.tags!.every(tag => 
+          q.field("tags").includes(tag)
+        );
+      });
+    }
+
+    return await q
+      .order("desc")
+      .take(args.limit || 100);
+  },
+});
+
+export const searchDocuments = query({
+  args: {
+    searchTerm: v.string(),
+    type: v.optional(v.string()),
+    tags: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, args) => {
+    const results = await ctx.db
+      .query("documents")
+      .withSearchIndex("search_documents", (q) => {
+        let query = q.search("content", args.searchTerm);
+        
+        if (args.type) {
+          query = query.eq("type", args.type);
+        }
+        
+        if (args.tags && args.tags.length > 0) {
+          // Note: This is a simplified tags filter
+          query = query.eq("tags", args.tags[0]);
+        }
+        
+        return query;
+      })
+      .take(50);
+
+    return results;
+  },
+});
+
+export const getDocumentByPath = query({
+  args: { filePath: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("documents")
+      .withIndex("by_file_path", (q) => q.eq("filePath", args.filePath))
+      .first();
+  },
+});
+
+export const getDocumentById = query({
+  args: { id: v.id("documents") },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.id);
+  },
+});

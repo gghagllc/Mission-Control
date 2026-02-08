@@ -1,0 +1,86 @@
+import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
+
+export const createActivity = mutation({
+  args: {
+    action: v.string(),
+    description: v.string(),
+    tags: v.array(v.string()),
+    metadata: v.optional(v.object({
+      source: v.optional(v.string()),
+      userId: v.optional(v.string()),
+      duration: v.optional(v.number()),
+      location: v.optional(v.string()),
+    })),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.insert("activities", {
+      ...args,
+      timestamp: Date.now(),
+    });
+  },
+});
+
+export const listActivities = query({
+  args: {
+    limit: v.optional(v.number()),
+    action: v.optional(v.string()),
+    startTime: v.optional(v.number()),
+    endTime: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    let q = ctx.db.query("activities");
+    
+    if (args.action) {
+      q = q.withIndex("by_action", (q) => q.eq("action", args.action));
+    } else {
+      q = q.withIndex("by_timestamp");
+    }
+
+    if (args.startTime && args.endTime) {
+      q = q.filter((q) => 
+        q.and(
+          q.gte(q.field("timestamp"), args.startTime!),
+          q.lte(q.field("timestamp"), args.endTime!)
+        )
+      );
+    } else if (args.startTime) {
+      q = q.filter((q) => q.gte(q.field("timestamp"), args.startTime!));
+    } else if (args.endTime) {
+      q = q.filter((q) => q.lte(q.field("timestamp"), args.endTime!));
+    }
+
+    return await q
+      .order("desc")
+      .take(args.limit || 100);
+  },
+});
+
+export const searchActivities = query({
+  args: {
+    searchTerm: v.string(),
+    action: v.optional(v.string()),
+    tags: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, args) => {
+    const results = await ctx.db
+      .query("activities")
+      .withSearchIndex("search_activities", (q) => {
+        let query = q.search("description", args.searchTerm);
+        
+        if (args.action) {
+          query = query.eq("action", args.action);
+        }
+        
+        if (args.tags && args.tags.length > 0) {
+          // Note: This is a simplified tags filter - in practice you might want more sophisticated tag matching
+          query = query.eq("tags", args.tags[0]);
+        }
+        
+        return query;
+      })
+      .take(50);
+
+    return results;
+  },
+});
