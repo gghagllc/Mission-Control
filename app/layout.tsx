@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Link from 'next/link';
+import { ToastProvider } from '@/components/ui/ToastProvider';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -92,15 +94,20 @@ export default function RootLayout({
 
         {/* Main Content */}
         <main className="flex-1">
-          {children}
+          <ErrorBoundary>
+            {children}
+          </ErrorBoundary>
         </main>
+        
+        {/* Toast Notifications */}
+        <ToastProvider />
 
         {/* Footer */}
         <footer className="border-t">
           <div className="container mx-auto px-4 py-6">
             <div className="text-center text-sm text-muted-foreground">
-              <p>Mission Control Dashboard • Phase B: Frontend UI Components</p>
-              <p className="mt-1">Ready for Phase C backend integration</p>
+              <p>Mission Control Dashboard • Phase D: Production Ready</p>
+              <p className="mt-1">Polished UI • Comprehensive Testing • Ready to Deploy</p>
             </div>
           </div>
         </footer>
