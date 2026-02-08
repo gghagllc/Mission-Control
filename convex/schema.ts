@@ -62,4 +62,35 @@ export default defineSchema({
       searchField: "content",
       filterFields: ["type", "tags"],
     }),
+
+  // Net Worth Tracking Tables
+  accounts: defineTable({
+    name: v.string(),
+    type: v.union(
+      v.literal("retirement"),
+      v.literal("crypto"),
+      v.literal("brokerage"),
+      v.literal("savings"),
+      v.literal("checking"),
+      v.literal("other")
+    ),
+    balance: v.number(),
+    lastUpdated: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_type", ["type"])
+    .index("by_last_updated", ["lastUpdated"]),
+
+  netWorthSnapshots: defineTable({
+    totalNetWorth: v.number(),
+    accountsCount: v.number(),
+    timestamp: v.number(),
+    accountBreakdown: v.array(v.object({
+      accountId: v.id("accounts"),
+      name: v.string(),
+      type: v.string(),
+      balance: v.number(),
+    })),
+  })
+    .index("by_timestamp", ["timestamp"]),
 });

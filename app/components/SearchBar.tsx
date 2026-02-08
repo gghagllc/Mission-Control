@@ -7,114 +7,111 @@ import { Badge } from '@/components/ui/badge'
 import { format } from 'date-fns'
 
 interface SearchResult {
-  id: string
-  title: string
-  type: 'memory' | 'document' | 'email' | 'note'
-  snippet: string
-  timestamp: Date
-  filePath?: string
+  _id: string
+  filePath: string
+  content: string
+  type: string
+  lastModified: number
+  tags: string[]
+  snippet?: string
 }
-
-// Mock search data
-const mockSearchResults: SearchResult[] = [
-  {
-    id: '1',
-    title: 'Project Planning Notes',
-    type: 'memory',
-    snippet: 'Meeting notes from project kickoff. Discussed timeline, budget constraints, and team assignments...',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2), // 2 days ago
-    filePath: 'memory/2024-02-06.md'
-  },
-  {
-    id: '2',
-    title: 'Q4 Financial Report',
-    type: 'document',
-    snippet: 'Executive summary: Revenue increased 15% YoY, expenses managed within budget. Key metrics show...',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7), // 1 week ago
-    filePath: 'documents/q4-report.pdf'
-  },
-  {
-    id: '3',
-    title: 'Client Feedback Email',
-    type: 'email',
-    snippet: 'Thank you for the presentation. We were impressed with the proposed solution and would like to...',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 6), // 6 hours ago
-  },
-  {
-    id: '4',
-    title: 'API Documentation Draft',
-    type: 'document',
-    snippet: 'REST API endpoints for user management, authentication, and data operations. Includes examples...',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3), // 3 days ago
-    filePath: 'docs/api-v2.md'
-  },
-  {
-    id: '5',
-    title: 'Daily Reflection',
-    type: 'note',
-    snippet: 'Today was productive. Completed the user interface mockups and received positive feedback from...',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24), // Yesterday
-    filePath: 'notes/daily-reflection.md'
-  },
-  {
-    id: '6',
-    title: 'Team Meeting Minutes',
-    type: 'memory',
-    snippet: 'Agenda items covered: Sprint review, upcoming deadlines, resource allocation for next quarter...',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
-    filePath: 'memory/2024-02-06.md'
-  }
-]
 
 export default function SearchBar() {
   const [searchTerm, setSearchTerm] = useState('')
-  const [filteredResults, setFilteredResults] = useState<SearchResult[]>([])
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [selectedType, setSelectedType] = useState<string | null>(null)
 
-  // Get unique file types
-  const allTypes = Array.from(new Set(mockSearchResults.map(result => result.type)))
+  // Get unique file types from results
+  const allTypes = Array.from(new Set(searchResults.map(result => result.type)))
 
+  // Debounced search function
   useEffect(() => {
-    let results = mockSearchResults
+    const timeoutId = setTimeout(() => {
+      if (searchTerm.trim()) {
+        performSearch()
+      } else {
+        setSearchResults([])
+      }
+    }, 500)
 
-    // Filter by search term
-    if (searchTerm.trim() !== '') {
-      results = results.filter(result =>
-        result.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        result.snippet.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        result.filePath?.toLowerCase().includes(searchTerm.toLowerCase())
-      )
-    }
-
-    // Filter by type
-    if (selectedType) {
-      results = results.filter(result => result.type === selectedType)
-    }
-
-    // Sort by timestamp (most recent first)
-    results.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
-
-    setFilteredResults(results)
+    return () => clearTimeout(timeoutId)
   }, [searchTerm, selectedType])
 
-  const getTypeColor = (type: SearchResult['type']) => {
-    switch (type) {
-      case 'memory': return 'bg-purple-100 text-purple-800'
-      case 'document': return 'bg-blue-100 text-blue-800'
-      case 'email': return 'bg-green-100 text-green-800'
-      case 'note': return 'bg-yellow-100 text-yellow-800'
+  const performSearch = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const response = await fetch(`/api/search?q=${encodeURIComponent(searchTerm)}${selectedType ? `&type=${selectedType}` : ''}`)
+      const data = await response.json()
+      
+      if (data.success) {
+        setSearchResults(data.results || [])
+      } else {
+        setError(data.error || 'Search failed')
+      }
+    } catch (err) {
+      console.error('Search error:', err)
+      setError('Search failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Filter results by type if selected
+  const filteredResults = selectedType 
+    ? searchResults.filter(result => result.type === selectedType)
+    : searchResults
+
+  const getTypeColor = (type: string) => {
+    switch (type.toLowerCase()) {
+      case 'memory':
+      case 'md':
+      case 'markdown': return 'bg-purple-100 text-purple-800'
+      case 'document':
+      case 'pdf':
+      case 'doc':
+      case 'docx': return 'bg-blue-100 text-blue-800'
+      case 'email':
+      case 'eml': return 'bg-green-100 text-green-800'
+      case 'note':
+      case 'txt': return 'bg-yellow-100 text-yellow-800'
+      case 'code':
+      case 'js':
+      case 'ts':
+      case 'py':
+      case 'json': return 'bg-orange-100 text-orange-800'
       default: return 'bg-gray-100 text-gray-800'
     }
   }
 
-  const getTypeIcon = (type: SearchResult['type']) => {
-    switch (type) {
-      case 'memory': return '🧠'
-      case 'document': return '📄'
-      case 'email': return '📧'
-      case 'note': return '📝'
+  const getTypeIcon = (type: string) => {
+    switch (type.toLowerCase()) {
+      case 'memory':
+      case 'md':
+      case 'markdown': return '🧠'
+      case 'document':
+      case 'pdf':
+      case 'doc':
+      case 'docx': return '📄'
+      case 'email':
+      case 'eml': return '📧'
+      case 'note':
+      case 'txt': return '📝'
+      case 'code':
+      case 'js':
+      case 'ts':
+      case 'py':
+      case 'json': return '💻'
       default: return '📄'
     }
+  }
+
+  const extractTitle = (filePath: string): string => {
+    const fileName = filePath.split('/').pop() || filePath
+    return fileName.split('.')[0].replace(/[-_]/g, ' ')
   }
 
   return (
@@ -163,23 +160,36 @@ export default function SearchBar() {
 
           {/* Search Results */}
           <div className="space-y-3 max-h-96 overflow-y-auto">
-            {searchTerm.trim() === '' && filteredResults.length === 0 ? (
+            {loading && (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Searching...</p>
+              </div>
+            )}
+            
+            {error && (
+              <div className="text-center py-8">
+                <p className="text-red-500 mb-2">Search Error</p>
+                <p className="text-xs text-muted-foreground">{error}</p>
+              </div>
+            )}
+            
+            {!loading && !error && searchTerm.trim() === '' ? (
               <div className="text-center py-8">
                 <p className="text-muted-foreground mb-2">Start typing to search...</p>
                 <p className="text-xs text-muted-foreground">
-                  Search across memory files, documents, emails, and notes
+                  Search across memory files, documents, and notes
                 </p>
               </div>
-            ) : filteredResults.length === 0 ? (
+            ) : !loading && !error && filteredResults.length === 0 && searchTerm.trim() !== '' ? (
               <div className="text-center py-8">
                 <p className="text-muted-foreground mb-2">No results found</p>
                 <p className="text-xs text-muted-foreground">
-                  Try adjusting your search terms or filters
+                  Try adjusting your search terms or add some documents to search
                 </p>
               </div>
-            ) : (
+            ) : !loading && !error && filteredResults.length > 0 ? (
               filteredResults.map(result => (
-                <div key={result.id} className="border rounded-lg p-3 space-y-2 hover:bg-accent/50 cursor-pointer transition-colors">
+                <div key={result._id} className="border rounded-lg p-3 space-y-2 hover:bg-accent/50 cursor-pointer transition-colors">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
@@ -187,27 +197,34 @@ export default function SearchBar() {
                           {getTypeIcon(result.type)} {result.type}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {format(result.timestamp, 'MMM d, h:mm a')}
+                          {format(new Date(result.lastModified), 'MMM d, h:mm a')}
                         </span>
                       </div>
-                      <h3 className="font-medium text-sm mb-1">{result.title}</h3>
+                      <h3 className="font-medium text-sm mb-1 capitalize">{extractTitle(result.filePath)}</h3>
                       <p className="text-xs text-muted-foreground line-clamp-2">
-                        {result.snippet}
+                        {result.snippet || result.content.substring(0, 150) + '...'}
                       </p>
-                      {result.filePath && (
-                        <p className="text-xs text-muted-foreground mt-1 font-mono">
-                          {result.filePath}
-                        </p>
+                      <p className="text-xs text-muted-foreground mt-1 font-mono">
+                        {result.filePath}
+                      </p>
+                      {result.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {result.tags.map(tag => (
+                            <Badge key={tag} variant="outline" className="text-xs">
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
                       )}
                     </div>
                   </div>
                 </div>
               ))
-            )}
+            ) : null}
           </div>
 
           {/* Search Stats */}
-          {searchTerm.trim() !== '' && (
+          {!loading && !error && searchTerm.trim() !== '' && (
             <div className="text-xs text-muted-foreground text-center pt-2 border-t">
               Found {filteredResults.length} results
               {selectedType && ` in ${selectedType} files`}

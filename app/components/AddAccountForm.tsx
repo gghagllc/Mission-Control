@@ -6,20 +6,26 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Account } from './NetWorthTracker'
 
-export default function AddAccountForm() {
+interface AddAccountFormProps {
+  onAccountAdded?: () => void
+}
+
+export default function AddAccountForm({ onAccountAdded }: AddAccountFormProps) {
   const [formData, setFormData] = useState({
     name: '',
     type: 'checking' as Account['type'],
     balance: ''
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const accountTypes: { value: Account['type'], label: string, icon: string }[] = [
     { value: 'checking', label: 'Checking Account', icon: '💳' },
     { value: 'savings', label: 'Savings Account', icon: '💰' },
     { value: 'brokerage', label: 'Brokerage Account', icon: '📈' },
     { value: 'retirement', label: 'Retirement Account', icon: '🏦' },
-    { value: 'crypto', label: 'Crypto Wallet', icon: '₿' }
+    { value: 'crypto', label: 'Crypto Wallet', icon: '₿' },
+    { value: 'other', label: 'Other', icon: '💼' }
   ]
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -36,40 +42,52 @@ export default function AddAccountForm() {
     
     // Validate form
     if (!formData.name.trim() || !formData.balance.trim()) {
-      alert('Please fill in all fields')
+      setError('Please fill in all fields')
       return
     }
 
     const balance = parseFloat(formData.balance)
     if (isNaN(balance) || balance < 0) {
-      alert('Please enter a valid balance')
+      setError('Please enter a valid balance')
       return
     }
 
     setIsSubmitting(true)
+    setError(null)
 
     try {
-      // Mock API call - would connect to backend in Phase C
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      const newAccount: Omit<Account, 'id' | 'lastUpdated'> = {
-        name: formData.name.trim(),
-        type: formData.type,
-        balance: balance
-      }
-
-      console.log('Would create account:', newAccount)
-      alert(`Account "${newAccount.name}" would be added in Phase C!\n\nType: ${newAccount.type}\nBalance: $${newAccount.balance.toLocaleString('en-US')}`)
-
-      // Reset form
-      setFormData({
-        name: '',
-        type: 'checking',
-        balance: ''
+      const response = await fetch('/api/accounts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          type: formData.type,
+          balance: balance
+        })
       })
+
+      const data = await response.json()
+
+      if (data.success) {
+        // Reset form
+        setFormData({
+          name: '',
+          type: 'checking',
+          balance: ''
+        })
+        
+        // Notify parent component to refresh data
+        if (onAccountAdded) {
+          onAccountAdded()
+        }
+      } else {
+        setError(data.error || 'Failed to add account')
+      }
     } catch (error) {
       console.error('Error adding account:', error)
-      alert('Error adding account. Please try again.')
+      setError('Network error. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
@@ -87,6 +105,13 @@ export default function AddAccountForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Error Display */}
+          {error && (
+            <div className="p-3 border border-red-200 rounded-lg bg-red-50 text-red-800 text-sm">
+              {error}
+            </div>
+          )}
+          
           {/* Account Name */}
           <div className="space-y-2">
             <label htmlFor="name" className="text-sm font-medium">
@@ -175,7 +200,7 @@ export default function AddAccountForm() {
         <div className="mt-4 p-3 bg-muted/50 rounded-lg">
           <h4 className="text-sm font-medium mb-1">💡 Tip</h4>
           <p className="text-xs text-muted-foreground">
-            This form will connect to your actual accounts in Phase C. For now, it's just a mock interface to test the UI.
+            Add your financial accounts to track your total net worth. The system will automatically create daily snapshots for historical tracking.
           </p>
         </div>
       </CardContent>

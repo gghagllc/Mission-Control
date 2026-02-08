@@ -1,62 +1,49 @@
 "use client"
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { format } from 'date-fns'
 
 interface Activity {
-  id: string
+  _id: string
   action: string
   description: string
-  timestamp: Date
+  timestamp: number
   tags: string[]
 }
 
-// Mock data for testing
-const mockActivities: Activity[] = [
-  {
-    id: '1',
-    action: 'FILE_ACCESSED',
-    description: 'Opened project-notes.md',
-    timestamp: new Date(Date.now() - 1000 * 60 * 5), // 5 minutes ago
-    tags: ['file', 'document']
-  },
-  {
-    id: '2',
-    action: 'TASK_CREATED',
-    description: 'Created new task: Review quarterly reports',
-    timestamp: new Date(Date.now() - 1000 * 60 * 15), // 15 minutes ago
-    tags: ['task', 'work']
-  },
-  {
-    id: '3',
-    action: 'EMAIL_SENT',
-    description: 'Sent email to team@company.com',
-    timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
-    tags: ['email', 'communication']
-  },
-  {
-    id: '4',
-    action: 'MEETING_SCHEDULED',
-    description: 'Scheduled meeting with Sarah Johnson',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60), // 1 hour ago
-    tags: ['meeting', 'calendar']
-  },
-  {
-    id: '5',
-    action: 'FILE_CREATED',
-    description: 'Created new file: budget-2024.xlsx',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
-    tags: ['file', 'spreadsheet', 'finance']
-  }
-]
-
 export default function ActivityFeed() {
-  const [activities] = useState<Activity[]>(mockActivities)
+  const [activities, setActivities] = useState<Activity[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
+
+  // Fetch activities from API
+  useEffect(() => {
+    const fetchActivities = async () => {
+      try {
+        setLoading(true)
+        const response = await fetch('/api/activities?limit=50')
+        const data = await response.json()
+        
+        if (data.success) {
+          setActivities(data.activities || [])
+        } else {
+          setError(data.error || 'Failed to fetch activities')
+        }
+      } catch (err) {
+        console.error('Error fetching activities:', err)
+        setError('Failed to fetch activities')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchActivities()
+  }, [])
 
   // Get unique tags from all activities
   const allTags = Array.from(new Set(activities.flatMap(activity => activity.tags)))
@@ -129,8 +116,20 @@ export default function ActivityFeed() {
 
           {/* Activity List */}
           <div className="space-y-3 max-h-96 overflow-y-auto">
-            {filteredActivities.map(activity => (
-              <div key={activity.id} className="border rounded-lg p-3 space-y-2">
+            {loading && (
+              <p className="text-center text-muted-foreground py-4">
+                Loading activities...
+              </p>
+            )}
+            
+            {error && (
+              <p className="text-center text-red-500 py-4">
+                Error: {error}
+              </p>
+            )}
+            
+            {!loading && !error && filteredActivities.map(activity => (
+              <div key={activity._id} className="border rounded-lg p-3 space-y-2">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
@@ -138,7 +137,7 @@ export default function ActivityFeed() {
                         {activity.action.replace('_', ' ')}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {format(activity.timestamp, 'MMM d, h:mm a')}
+                        {format(new Date(activity.timestamp), 'MMM d, h:mm a')}
                       </span>
                     </div>
                     <p className="text-sm text-foreground">{activity.description}</p>
@@ -155,9 +154,9 @@ export default function ActivityFeed() {
               </div>
             ))}
             
-            {filteredActivities.length === 0 && (
+            {!loading && !error && filteredActivities.length === 0 && (
               <p className="text-center text-muted-foreground py-4">
-                No activities found matching your search.
+                {activities.length === 0 ? 'No activities yet. Create some activities to see them here!' : 'No activities found matching your search.'}
               </p>
             )}
           </div>

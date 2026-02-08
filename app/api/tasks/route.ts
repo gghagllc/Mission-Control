@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createTask, listTasks } from "@/lib/mock-store";
+import { convexClient } from "@/lib/convex";
+import { api } from "@/convex/_generated/api";
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,8 +23,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create the task
-    const taskId = createTask({
+    // Create the task using Convex
+    const taskId = await convexClient.mutation(api.tasks.createTask, {
       title: body.title,
       description: body.description,
       dueDate: body.dueDate ? parseInt(body.dueDate) : undefined,
@@ -72,7 +73,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const tasks = listTasks({
+    // Fetch tasks using Convex
+    const tasks = await convexClient.query(api.tasks.listTasks, {
       status: status || undefined,
       priority: priority || undefined,
       dueDateBefore: dueDateBefore ? parseInt(dueDateBefore) : undefined,

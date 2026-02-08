@@ -38,6 +38,12 @@ export default function AllocationBreakdown({ accounts }: AllocationBreakdownPro
       value: accounts.filter(a => ['savings', 'checking'].includes(a.type)).reduce((sum, a) => sum + a.balance, 0),
       color: '#ffc658',
       percentage: 0
+    },
+    {
+      name: 'Other',
+      value: accounts.filter(a => a.type === 'other').reduce((sum, a) => sum + a.balance, 0),
+      color: '#ff7300',
+      percentage: 0
     }
   ].map(item => ({
     ...item,
@@ -157,7 +163,7 @@ export default function AllocationBreakdown({ accounts }: AllocationBreakdownPro
 
         {/* Allocation Summary */}
         <div className="mt-4 pt-4 border-t">
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
             <div>
               <div className="text-xs text-muted-foreground">Retirement</div>
               <div className="text-sm font-semibold">
@@ -174,6 +180,12 @@ export default function AllocationBreakdown({ accounts }: AllocationBreakdownPro
               <div className="text-xs text-muted-foreground">Liquid</div>
               <div className="text-sm font-semibold">
                 {allocation.find(a => a.name === 'Liquid')?.percentage.toFixed(0) || 0}%
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Other</div>
+              <div className="text-sm font-semibold">
+                {allocation.find(a => a.name === 'Other')?.percentage.toFixed(0) || 0}%
               </div>
             </div>
           </div>

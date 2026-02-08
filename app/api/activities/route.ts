@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createActivity, listActivities } from "@/lib/mock-store";
+import { convexClient } from "@/lib/convex";
+import { api } from "@/convex/_generated/api";
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,12 +14,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create the activity
-    const activityId = createActivity({
+    // Create the activity using Convex
+    const activityId = await convexClient.mutation(api.activities.createActivity, {
       action: body.action,
       description: body.description,
       tags: body.tags || [],
-      timestamp: Date.now(),
       metadata: body.metadata,
     });
 
@@ -45,7 +45,8 @@ export async function GET(request: NextRequest) {
     const startTime = searchParams.get("startTime");
     const endTime = searchParams.get("endTime");
 
-    const activities = listActivities({
+    // Fetch activities using Convex
+    const activities = await convexClient.query(api.activities.listActivities, {
       limit: limit ? parseInt(limit) : undefined,
       action: action || undefined,
       startTime: startTime ? parseInt(startTime) : undefined,

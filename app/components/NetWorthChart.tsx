@@ -1,6 +1,6 @@
 "use client"
 
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
@@ -12,84 +12,83 @@ interface NetWorthDataPoint {
   liquid: number
 }
 
-// Mock historical net worth data
-const mockNetWorthData: NetWorthDataPoint[] = [
-  {
-    date: '2024-01-01',
-    netWorth: 250000,
-    retirement: 150000,
-    investments: 75000,
-    liquid: 25000
-  },
-  {
-    date: '2024-01-15',
-    netWorth: 255000,
-    retirement: 152000,
-    investments: 78000,
-    liquid: 25000
-  },
-  {
-    date: '2024-02-01',
-    netWorth: 262000,
-    retirement: 158000,
-    investments: 82000,
-    liquid: 22000
-  },
-  {
-    date: '2024-02-15',
-    netWorth: 268000,
-    retirement: 162000,
-    investments: 85000,
-    liquid: 21000
-  },
-  {
-    date: '2024-03-01',
-    netWorth: 275000,
-    retirement: 165000,
-    investments: 88000,
-    liquid: 22000
-  },
-  {
-    date: '2024-03-15',
-    netWorth: 272000,
-    retirement: 166000,
-    investments: 85000,
-    liquid: 21000
-  },
-  {
-    date: '2024-04-01',
-    netWorth: 278000,
-    retirement: 168000,
-    investments: 89000,
-    liquid: 21000
-  },
-  {
-    date: '2024-04-15',
-    netWorth: 282000,
-    retirement: 169000,
-    investments: 92000,
-    liquid: 21000
-  },
-  {
-    date: '2024-05-01',
-    netWorth: 285000,
-    retirement: 170000,
-    investments: 95000,
-    liquid: 20000
-  },
-  {
-    date: '2024-05-15',
-    netWorth: 284000,
-    retirement: 170000,
-    investments: 95500,
-    liquid: 18500
-  }
-]
+interface NetWorthSnapshot {
+  _id: string
+  totalNetWorth: number
+  timestamp: number
+  accountBreakdown: Array<{
+    accountId: string
+    name: string
+    type: string
+    balance: number
+  }>
+}
 
 export default function NetWorthChart() {
+  const [chartData, setChartData] = useState<NetWorthDataPoint[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Fetch net worth history from API
+  useEffect(() => {
+    const fetchNetWorthHistory = async () => {
+      try {
+        setLoading(true)
+        const response = await fetch('/api/networth?action=history&limit=30')
+        const data = await response.json()
+        
+        if (data.success && data.history.length > 0) {
+          const processedData = data.history
+            .reverse() // Show oldest to newest
+            .map((snapshot: NetWorthSnapshot) => {
+              // Calculate breakdown by account type
+              const breakdown = snapshot.accountBreakdown.reduce(
+                (acc, account) => {
+                  switch (account.type) {
+                    case 'retirement':
+                      acc.retirement += account.balance
+                      break
+                    case 'crypto':
+                    case 'brokerage':
+                      acc.investments += account.balance
+                      break
+                    case 'savings':
+                    case 'checking':
+                      acc.liquid += account.balance
+                      break
+                  }
+                  return acc
+                },
+                { retirement: 0, investments: 0, liquid: 0 }
+              )
+
+              return {
+                date: new Date(snapshot.timestamp).toISOString().split('T')[0],
+                netWorth: snapshot.totalNetWorth,
+                ...breakdown
+              }
+            })
+          setChartData(processedData)
+        } else if (data.success && data.history.length === 0) {
+          // No history yet, show empty state
+          setChartData([])
+        } else {
+          setError(data.error || 'Failed to fetch net worth history')
+        }
+      } catch (err) {
+        console.error('Error fetching net worth history:', err)
+        setError('Failed to fetch net worth history')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchNetWorthHistory()
+  }, [])
+
   // Calculate growth
-  const firstValue = mockNetWorthData[0]?.netWorth || 0
-  const lastValue = mockNetWorthData[mockNetWorthData.length - 1]?.netWorth || 0
+  const firstValue = chartData[0]?.netWorth || 0
+  const lastValue = chartData[chartData.length - 1]?.netWorth || 0
   const growth = lastValue - firstValue
   const growthPercentage = firstValue > 0 ? (growth / firstValue) * 100 : 0
 
@@ -104,6 +103,52 @@ export default function NetWorthChart() {
     })
   }
 
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <div className="h-64 flex items-center justify-center">
+            <div className="text-center text-muted-foreground">
+              Loading chart data...
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <div className="h-64 flex items-center justify-center">
+            <div className="text-center text-red-500">
+              Error: {error}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (chartData.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Net Worth Trend</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-64 flex items-center justify-center">
+            <div className="text-center text-muted-foreground">
+              <p className="mb-2">No historical data yet</p>
+              <p className="text-sm">Add some accounts and wait for daily snapshots to see your trend</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -112,15 +157,17 @@ export default function NetWorthChart() {
           <div className="text-sm text-muted-foreground">
             Current: <span className="font-semibold">${lastValue.toLocaleString('en-US')}</span>
           </div>
-          <div className={`text-sm ${growth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {growth >= 0 ? '+' : ''}${growth.toLocaleString('en-US')} ({growthPercentage > 0 ? '+' : ''}{growthPercentage.toFixed(1)}%)
-          </div>
+          {chartData.length > 1 && (
+            <div className={`text-sm ${growth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              {growth >= 0 ? '+' : ''}${growth.toLocaleString('en-US')} ({growthPercentage > 0 ? '+' : ''}{growthPercentage.toFixed(1)}%)
+            </div>
+          )}
         </div>
       </CardHeader>
       <CardContent>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={mockNetWorthData}>
+            <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
               <XAxis 
                 dataKey="date" 

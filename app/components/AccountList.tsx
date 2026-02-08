@@ -35,16 +35,16 @@ export default function AccountList({ accounts }: AccountListProps) {
   }
 
   const handleEditAccount = (accountId: string) => {
-    // Mock edit handler - would open edit form in real implementation
+    // TODO: Implement edit functionality in a future phase
     console.log('Edit account:', accountId)
-    alert(`Edit account ${accountId} - This would open an edit form in Phase C`)
+    alert(`Edit account functionality will be implemented in Phase D`)
   }
 
   const handleDeleteAccount = (accountId: string, accountName: string) => {
-    // Mock delete handler
+    // TODO: Implement delete functionality
     console.log('Delete account:', accountId)
     if (confirm(`Are you sure you want to delete "${accountName}"?`)) {
-      alert(`Delete account ${accountId} - This would remove the account in Phase C`)
+      alert(`Delete account functionality will be implemented in Phase D`)
     }
   }
 
@@ -63,7 +63,7 @@ export default function AccountList({ accounts }: AccountListProps) {
         <div className="space-y-3">
           {sortedAccounts.map((account) => (
             <div 
-              key={account.id}
+              key={account._id}
               className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent/50 transition-colors"
             >
               <div className="flex-1">
@@ -80,7 +80,7 @@ export default function AccountList({ accounts }: AccountListProps) {
                     ${account.balance.toLocaleString('en-US')}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    Updated {format(account.lastUpdated, 'MMM d, h:mm a')}
+                    Updated {format(new Date(account.lastUpdated), 'MMM d, h:mm a')}
                   </div>
                 </div>
               </div>
@@ -89,14 +89,14 @@ export default function AccountList({ accounts }: AccountListProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleEditAccount(account.id)}
+                  onClick={() => handleEditAccount(account._id)}
                 >
                   Edit
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleDeleteAccount(account.id, account.name)}
+                  onClick={() => handleDeleteAccount(account._id, account.name)}
                   className="text-destructive hover:text-destructive"
                 >
                   Delete

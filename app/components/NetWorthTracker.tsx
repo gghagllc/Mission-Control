@@ -1,6 +1,6 @@
 "use client"
 
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import AccountList from './AccountList'
 import NetWorthChart from './NetWorthChart'
@@ -8,61 +8,77 @@ import AllocationBreakdown from './AllocationBreakdown'
 import AddAccountForm from './AddAccountForm'
 
 export interface Account {
-  id: string
+  _id: string
   name: string
-  type: 'retirement' | 'crypto' | 'brokerage' | 'savings' | 'checking'
+  type: 'retirement' | 'crypto' | 'brokerage' | 'savings' | 'checking' | 'other'
   balance: number
-  lastUpdated: Date
+  lastUpdated: number
+  createdAt: number
 }
 
-// Mock data
-export const mockAccounts: Account[] = [
-  {
-    id: '1',
-    name: '401k - Fidelity',
-    type: 'retirement',
-    balance: 125000,
-    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24) // Yesterday
-  },
-  {
-    id: '2',
-    name: 'Roth IRA - Vanguard',
-    type: 'retirement',
-    balance: 45000,
-    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24) // Yesterday
-  },
-  {
-    id: '3',
-    name: 'Crypto Portfolio',
-    type: 'crypto',
-    balance: 28000,
-    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 2) // 2 hours ago
-  },
-  {
-    id: '4',
-    name: 'E*Trade Brokerage',
-    type: 'brokerage',
-    balance: 67500,
-    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24) // Yesterday
-  },
-  {
-    id: '5',
-    name: 'High Yield Savings',
-    type: 'savings',
-    balance: 15000,
-    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3) // 3 days ago
-  },
-  {
-    id: '6',
-    name: 'Checking Account',
-    type: 'checking',
-    balance: 3500,
-    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 12) // 12 hours ago
-  }
-]
-
 export default function NetWorthTracker() {
-  const totalNetWorth = mockAccounts.reduce((sum, account) => sum + account.balance, 0)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Fetch accounts from API
+  useEffect(() => {
+    fetchAccounts()
+  }, [])
+
+  const fetchAccounts = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch('/api/accounts')
+      const data = await response.json()
+      
+      if (data.success) {
+        setAccounts(data.accounts || [])
+      } else {
+        setError(data.error || 'Failed to fetch accounts')
+      }
+    } catch (err) {
+      console.error('Error fetching accounts:', err)
+      setError('Failed to fetch accounts')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const totalNetWorth = accounts.reduce((sum, account) => sum + account.balance, 0)
+
+  // Callback for when a new account is added
+  const handleAccountAdded = () => {
+    fetchAccounts() // Refresh the accounts list
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center text-muted-foreground py-8">
+              Loading net worth data...
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center text-red-500 py-8">
+              Error: {error}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -76,7 +92,7 @@ export default function NetWorthTracker() {
             ${totalNetWorth.toLocaleString('en-US')}
           </div>
           <p className="text-sm text-muted-foreground">
-            Total across {mockAccounts.length} accounts
+            Total across {accounts.length} accounts
           </p>
         </CardContent>
       </Card>
@@ -84,16 +100,16 @@ export default function NetWorthTracker() {
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <NetWorthChart />
-        <AllocationBreakdown accounts={mockAccounts} />
+        <AllocationBreakdown accounts={accounts} />
       </div>
 
       {/* Accounts and Add Form */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <AccountList accounts={mockAccounts} />
+          <AccountList accounts={accounts} />
         </div>
         <div>
-          <AddAccountForm />
+          <AddAccountForm onAccountAdded={handleAccountAdded} />
         </div>
       </div>
     </div>
